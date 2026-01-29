@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Open Road Racer</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: Arial, sans-serif; }
+    #ui {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: white;
+      background: rgba(0,0,0,0.4);
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div><strong>Open Road Racer</strong></div>
+    <div>W / ↑ = Throttle | S / ↓ = Brake/Reverse</div>
+    <div>A / ← and D / → = Steer</div>
+    <div>Shift = Nitro</div>
+    <div id="speed">Speed: 0</div>
+  </div>
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    const car = {
+      x: 0,
+      y: 0,
+      angle: 0,
+      speed: 0,
+      maxSpeed: 8,
+      accel: 0.15,
+      friction: 0.98,
+      turnSpeed: 0.04,
+      nitro: 100
+    };
+
+    const camera = { x: 0, y: 0 };
+
+    function updateCar() {
+      const boosting = keys['shift'] && car.nitro > 0;
+      const maxSpeed = boosting ? car.maxSpeed * 1.8 : car.maxSpeed;
+
+      if (keys['w'] || keys['arrowup']) car.speed += car.accel;
+      if (keys['s'] || keys['arrowdown']) car.speed -= car.accel * 0.7;
+
+      if (boosting) car.nitro -= 0.5;
+      else car.nitro = Math.min(100, car.nitro + 0.2);
+
+      car.speed *= car.friction;
+      car.speed = Math.max(-maxSpeed/2, Math.min(maxSpeed, car.speed));
+
+      if (Math.abs(car.speed) > 0.2) {
+        if (keys['a'] || keys['arrowleft']) car.angle -= car.turnSpeed * (car.speed / maxSpeed);
+        if (keys['d'] || keys['arrowright']) car.angle += car.turnSpeed * (car.speed / maxSpeed);
+      }
+
+      car.x += Math.cos(car.angle) * car.speed;
+      car.y += Math.sin(car.angle) * car.speed;
+
+      camera.x += (car.x - camera.x) * 0.1;
+      camera.y += (car.y - camera.y) * 0.1;
+
+      document.getElementById('speed').textContent =
+        'Speed: ' + Math.round(Math.abs(car.speed) * 20);
+    }
+
+    function drawGround() {
+      const size = 200;
+      for (let x = -2000; x < 2000; x += size) {
+        for (let y = -2000; y < 2000; y += size) {
+          ctx.fillStyle = ((x + y) / size) % 2 === 0 ? '#3c9a3c' : '#2e7d32';
+          ctx.fillRect(x, y, size, size);
+        }
+      }
+    }
+
+    function drawRoads() {
+      ctx.strokeStyle = '#444';
+      ctx.lineWidth = 40;
+      ctx.beginPath();
+      ctx.moveTo(-2000, 0);
+      ctx.lineTo(2000, 0);
+      ctx.moveTo(0, -2000);
+      ctx.lineTo(0, 2000);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([20, 20]);
+      ctx.beginPath();
+      ctx.moveTo(-2000, 0);
+      ctx.lineTo(2000, 0);
+      ctx.moveTo(0, -2000);
+      ctx.lineTo(0, 2000);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawCar() {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.angle);
+
+      ctx.fillStyle = '#e53935';
+      ctx.fillRect(-15, -8, 30, 16);
+
+      ctx.fillStyle = '#111';
+      ctx.fillRect(-10, -12, 8, 6);
+      ctx.fillRect(2, -12, 8, 6);
+      ctx.fillRect(-10, 6, 8, 6);
+      ctx.fillRect(2, 6, 8, 6);
+
+      ctx.restore();
+    }
+
+    function gameLoop() {
+      updateCar();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(canvas.width/2 - camera.x, canvas.height/2 - camera.y);
+
+      drawGround();
+      drawRoads();
+      drawCar();
+
+      ctx.restore();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
